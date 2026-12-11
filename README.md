@@ -1,5 +1,3 @@
-TWRP for Tibuta MasterPad E100 (ceres)
-
 TWRP device tree for the Tibuta MasterPad E100, powered by the Allwinner A133 ("sun50iw10p1").
 
 Developed and maintained by "RomLord14495" (https://github.com/crabcakes97).

@@ -1,36 +1,57 @@
+name: Build TWRP - Ceres
 
-name: TWRP ceres - Android 12.1 source, boot image
-
-on: [workflow_dispatch]
+on:
+  workflow_dispatch:
+    inputs:
+      lunch_choice:
+        description: "Choose build product and variant"
+        required: true
+        type: choice
+        default: twrp_ceres-eng
+        options:
+          - twrp_ceres-user
+          - twrp_ceres-userdebug
+          - twrp_ceres-eng
+          - omni_ceres-user
+          - omni_ceres-userdebug
+          - omni_ceres-eng
 
 jobs:
   build:
     runs-on: ubuntu-22.04
+    timeout-minutes: 360
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout Ceres device tree
+        uses: actions/checkout@v4
 
-      - name: Dependencies
+      - name: Install dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y \
             bc bison build-essential ccache curl flex \
-            git git-lfs gperf libxml2-utils libssl-dev \
-            lz4 zip unzip rsync python3 openjdk-11-jdk repo
+            git git-lfs gperf libxml2-utils \
+            libssl-dev lz4 zip unzip rsync \
+            python3 openjdk-11-jdk repo
 
-      - name: Sync TWRP 12.1 source
+      - name: Configure git
+        run: |
+          git config --global user.name "CI"
+          git config --global user.email "ci@example.invalid"
+
+      - name: Sync TWRP 12.1
         run: |
           mkdir -p "$HOME/twrp"
           cd "$HOME/twrp"
-
-          git config --global user.name CI
-          git config --global user.email ci@example.invalid
 
           repo init --depth=1 \
             -u https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aosp.git \
             -b twrp-12.1
 
-          repo sync -c --no-tags --no-clone-bundle -j4
+          repo sync -c \
+            --no-tags \
+            --no-clone-bundle \
+            -j4
 
           mkdir -p device/tibuta/ceres
 
@@ -40,12 +61,25 @@ jobs:
             "$GITHUB_WORKSPACE/" \
             device/tibuta/ceres/
 
-      - name: Build recovery-as-boot
+      - name: Build TWRP boot image
+        env:
+          LUNCH_CHOICE: ${{ github.event.inputs.lunch_choice }}
         run: |
+          set -e
           cd "$HOME/twrp"
 
+          export ALLOW_MISSING_DEPENDENCIES=true
           source build/envsetup.sh
-          lunch twrp_ceres-eng
+
+          lunch "$LUNCH_CHOICE"
+
+          echo "=== Build configuration ==="
+          echo "Lunch: $LUNCH_CHOICE"
+          get_build_var TARGET_PRODUCT
+          get_build_var TARGET_BUILD_VARIANT
+          get_build_var TARGET_NO_RECOVERY
+
+          echo "=== Building boot.img ==="
           mka bootimage
 
           mkdir -p "$GITHUB_WORKSPACE/artifacts"
@@ -54,8 +88,10 @@ jobs:
             out/target/product/ceres/boot.img \
             "$GITHUB_WORKSPACE/artifacts/boot.img"
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload boot image
+        uses: actions/upload-artifact@v4
         with:
-          name: ceres-twrp12_1-boot-${{ github.run_number }}
+          name: ceres-${{ github.event.inputs.lunch_choice }}-${{ github.run_number }}
           path: artifacts/boot.img
           if-no-files-found: error
+          retention-days: 14

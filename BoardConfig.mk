@@ -79,10 +79,10 @@ TARGET_SCREEN_DENSITY := 160
 TW_THEME := portrait_hdpi
 
 # Experimental fix for garbled framebuffer colors
-TARGET_RECOVERY_PIXEL_FORMAT := RGBX_8888
+TARGET_RECOVERY_PIXEL_FORMAT := BGRA_8888
 
 # Android 11 file-based encryption
-TW_INCLUDE_CRYPTO := true
+TW_INCLUDE_CRYPTO := false 
 TW_INCLUDE_CRYPTO_FBE := true
 TW_INCLUDE_FBE_METADATA_DECRYPT := true
 TW_USE_FSCRYPT_POLICY := 2
@@ -101,11 +101,11 @@ TARGET_USES_LOGD := true
 TARGET_USES_MKE2FS := true
 
 # TWRP preferences
-TW_EXCLUDE_TWRPAPP := true
+TW_EXCLUDE_TWRPAPP := false 
 TW_EXCLUDE_SUPERSU := true
 TW_USE_TOOLBOX := true
 TW_EXCLUDE_DEFAULT_USB_INIT := false
-TW_EXCLUDE_MTP := true
+TW_EXCLUDE_MTP := true 
 
 # Brightness requires the tablet's live sysfs path
 # I'm Lazy Don't Feel like it Yet.

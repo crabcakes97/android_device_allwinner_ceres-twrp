@@ -199,3 +199,6 @@ Status: Active development
 The bootloader was the easy part.
 
 🐔
+
+🗿🗿🗿STOCK FIRMWARE DOWNLOAD🗿🗿🗿
+https://drive.google.com/file/d/1aTxOIkh8lKavvUIkO8TidfRcww5DnUxA/view?usp=drivesdk

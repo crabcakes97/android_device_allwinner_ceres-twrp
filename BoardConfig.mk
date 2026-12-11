@@ -70,7 +70,7 @@ TARGET_SCREEN_WIDTH := 800
 TARGET_SCREEN_HEIGHT := 1280
 TARGET_SCREEN_DENSITY := 160
 TW_THEME := portrait_hdpi
-TARGET_RECOVERY_PIXEL_FORMAT := BGRA_8888
+TARGET_RECOVERY_PIXEL_FORMAT := RGBX_8888
 
 # Build 5: disable encryption code during GUI debugging.
 # No FBE, metadata-decrypt, or fscrypt-policy flags.

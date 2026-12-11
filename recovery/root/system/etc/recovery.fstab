@@ -1,42 +1,37 @@
-# Tibuta MasterPad E100 / Allwinner A133
-# TWRP recovery fstab
-# A/B dynamic partitions
-# Recovery installed in boot
+# Tibuta MasterPad E100 (ceres)
+# TWRP 12.1 fstab - Build 5
+# Recovery resides in BOOT.
 
-# Logical partitions
+# A/B logical partitions
 /system ext4 /dev/block/mapper/system flags=logical;slotselect;backup=1;display="System"
 /vendor ext4 /dev/block/mapper/vendor flags=logical;slotselect;backup=1;display="Vendor"
 /product ext4 /dev/block/mapper/product flags=logical;slotselect;backup=1;display="Product"
 
-# F2FS userdata and encryption
-/data f2fs /dev/block/by-name/userdata flags=backup=1;display="Data";storage;settingsstorage;fileencryption=aes-256-xts:aes-256-cts;keydirectory=/metadata/vold/metadata_encryption
+# F2FS userdata / metadata encryption
+# Decryption disabled in Build 5.
+# Do not enable Data backup until decryption works.
+/data f2fs /dev/block/by-name/userdata flags=display="Data";backup=0;fileencryption=aes-256-xts:aes-256-cts;keydirectory=/metadata/vold/metadata_encryption
+/metadata ext4 /dev/block/by-name/metadata flags=display="Metadata";backup=0
 
-# Metadata partition
-/metadata ext4 /dev/block/by-name/metadata flags=display="Metadata"
-
-# A/B boot partitions
+# Verified physical A/B partitions
 /boot emmc /dev/block/by-name/boot flags=slotselect;backup=1;flashimg=1;display="Boot"
 /vendor_boot emmc /dev/block/by-name/vendor_boot flags=slotselect;backup=1;flashimg=1;display="Vendor Boot"
 /dtbo emmc /dev/block/by-name/dtbo flags=slotselect;backup=1;flashimg=1;display="DTBO"
-
-# Verified boot metadata
 /vbmeta emmc /dev/block/by-name/vbmeta flags=slotselect;backup=1;display="VBMeta"
 /vbmeta_system emmc /dev/block/by-name/vbmeta_system flags=slotselect;backup=1;display="VBMeta System"
 /vbmeta_vendor emmc /dev/block/by-name/vbmeta_vendor flags=slotselect;backup=1;display="VBMeta Vendor"
 
-# Physical dynamic partition container
+# Dynamic partition container
 /super emmc /dev/block/by-name/super flags=backup=1;display="Super"
 
-# OEM partition
+# Stock OEM partition
 /oem vfat /dev/block/by-name/media_data flags=display="OEM"
 
 # System control partitions
-# Not enabled for ordinary backup/restore
-/misc emmc /dev/block/by-name/misc flags=display="Misc"
-/persistent emmc /dev/block/by-name/frp flags=display="Persistent"
+# No backup or image flashing enabled
+/misc emmc /dev/block/by-name/misc flags=display="Misc";backup=0
+/persistent emmc /dev/block/by-name/frp flags=display="Persistent";backup=0
 
-# External microSD
+# External storage
 /external_sd vfat /dev/block/mmcblk1p1 flags=removable;storage;display="Micro SD"
-
-# USB OTG
 /usb_otg auto /dev/block/sda1 flags=removable;storage;display="USB OTG"

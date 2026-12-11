@@ -1,0 +1,13 @@
+/system ext4 /dev/block/mapper/system flags=logical;slotselect;display="System"
+/vendor ext4 /dev/block/mapper/vendor flags=logical;slotselect;display="Vendor"
+/product ext4 /dev/block/mapper/product flags=logical;slotselect;display="Product"
+/data f2fs /dev/block/by-name/userdata flags=display="Data";fileencryption=aes-256-xts:aes-256-cts;keydirectory=/metadata/vold/metadata_encryption
+/metadata ext4 /dev/block/by-name/metadata flags=display="Metadata"
+/boot emmc /dev/block/by-name/boot flags=slotselect;backup=1;display="Boot"
+/vendor_boot emmc /dev/block/by-name/vendor_boot flags=slotselect;backup=1;display="Vendor Boot"
+/super emmc /dev/block/by-name/super flags=display="Super"
+/external_sd vfat /dev/block/mmcblk1p1 flags=removable;storage;display="Micro SD"
+/usb_otg auto /dev/block/sda1 flags=removable;storage;display="USB OTG"
+
+/misc emmc /dev/block/by-name/misc flags=display="Misc"
+/dtbo emmc /dev/block/by-name/dtbo flags=slotselect;backup=1;display="DTBO"

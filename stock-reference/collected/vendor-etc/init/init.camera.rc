@@ -1,0 +1,12 @@
+on late-fs
+### csi module
+    insmod /vendor/lib/modules/videobuf2-memops.ko
+    insmod /vendor/lib/modules/videobuf2-dma-contig.ko
+    insmod /vendor/lib/modules/vin_io.ko
+    insmod /vendor/lib/modules/ov8858_r2a_4lane.ko
+	insmod /vendor/lib/modules/ov8865_mipi_2lane.ko
+    insmod /vendor/lib/modules/gc5035_mipi.ko
+	insmod /vendor/lib/modules/gc5005_mipi.ko
+    insmod /vendor/lib/modules/actuator.ko
+    insmod /vendor/lib/modules/dw9714_act.ko
+    insmod /vendor/lib/modules/vin_v4l2.ko

@@ -1,0 +1,70 @@
+/vendor/lib/modules/gc02m1_mipi.ko: /vendor/lib/modules/vin_io.ko
+/vendor/lib/modules/gc5035_mipi.ko: /vendor/lib/modules/vin_io.ko
+/vendor/lib/modules/sp250a_mipi.ko: /vendor/lib/modules/vin_io.ko
+/vendor/lib/modules/ohci-pci.ko:
+/vendor/lib/modules/hall_sensor.ko:
+/vendor/lib/modules/ov2680_mipi.ko: /vendor/lib/modules/vin_io.ko
+/vendor/lib/modules/hyn_cst.ko: /vendor/lib/modules/init-input.ko
+/vendor/lib/modules/sunxi-nsipmu.ko:
+/vendor/lib/modules/vin_io.ko:
+/vendor/lib/modules/microchip.ko:
+/vendor/lib/modules/gc030a_mipi_1.ko: /vendor/lib/modules/vin_io.ko
+/vendor/lib/modules/sp2509_mipi.ko: /vendor/lib/modules/vin_io.ko
+/vendor/lib/modules/gc02m2_mipi.ko: /vendor/lib/modules/vin_io.ko
+/vendor/lib/modules/uwe5622_bsp_sdio.ko: /vendor/lib/modules/sunxi_rfkill.ko
+/vendor/lib/modules/pvrsrvkm.ko:
+/vendor/lib/modules/stk3x1x.ko: /vendor/lib/modules/init-input.ko
+/vendor/lib/modules/gc030a_mipi.ko: /vendor/lib/modules/vin_io.ko
+/vendor/lib/modules/gc02m1_mipi_f.ko: /vendor/lib/modules/vin_io.ko
+/vendor/lib/modules/gc2385_mipi_1.ko: /vendor/lib/modules/vin_io.ko
+/vendor/lib/modules/sprdbt_tty.ko: /vendor/lib/modules/uwe5622_bsp_sdio.ko /vendor/lib/modules/sunxi_rfkill.ko
+/vendor/lib/modules/an41908a_act.ko:
+/vendor/lib/modules/sunxi-dmc.ko:
+/vendor/lib/modules/xr829.ko: /vendor/lib/modules/sunxi_rfkill.ko
+/vendor/lib/modules/xradio_btlpm.ko:
+/vendor/lib/modules/aic8800_btlpm.ko:
+/vendor/lib/modules/actuator.ko:
+/vendor/lib/modules/gc2590_mipi.ko: /vendor/lib/modules/vin_io.ko
+/vendor/lib/modules/sunxi-vibrator.ko: /vendor/lib/modules/init-input.ko
+/vendor/lib/modules/gc2590_mipi_f.ko: /vendor/lib/modules/vin_io.ko
+/vendor/lib/modules/ov13850_mipi.ko: /vendor/lib/modules/vin_io.ko
+/vendor/lib/modules/gslX680new.ko: /vendor/lib/modules/init-input.ko
+/vendor/lib/modules/ov8858_r2a_4lane.ko: /vendor/lib/modules/vin_io.ko
+/vendor/lib/modules/gc2365_mipi.ko: /vendor/lib/modules/vin_io.ko
+/vendor/lib/modules/imx278_mipi.ko: /vendor/lib/modules/vin_io.ko
+/vendor/lib/modules/tee.ko:
+/vendor/lib/modules/gc0409_mipi.ko: /vendor/lib/modules/vin_io.ko
+/vendor/lib/modules/imx386_mipi.ko: /vendor/lib/modules/vin_io.ko
+/vendor/lib/modules/ov5645_mipi.ko: /vendor/lib/modules/vin_io.ko
+/vendor/lib/modules/optee.ko: /vendor/lib/modules/tee.ko
+/vendor/lib/modules/optee-rng.ko: /vendor/lib/modules/tee.ko
+/vendor/lib/modules/ov5648_mipi.ko: /vendor/lib/modules/vin_io.ko
+/vendor/lib/modules/gc02m2_mipi_f.ko: /vendor/lib/modules/vin_io.ko
+/vendor/lib/modules/kheaders.ko:
+/vendor/lib/modules/gc2385_mipi.ko: /vendor/lib/modules/vin_io.ko
+/vendor/lib/modules/aic8800_fdrv.ko: /vendor/lib/modules/aic8800_bsp.ko /vendor/lib/modules/sunxi_rfkill.ko
+/vendor/lib/modules/aic8800_bsp.ko: /vendor/lib/modules/sunxi_rfkill.ko
+/vendor/lib/modules/ccu-sun50iw10-ddr.ko:
+/vendor/lib/modules/msa.ko: /vendor/lib/modules/init-input.ko
+/vendor/lib/modules/it6612_module.ko:
+/vendor/lib/modules/ad5820_act.ko: /vendor/lib/modules/actuator.ko /vendor/lib/modules/vin_io.ko
+/vendor/lib/modules/gc5025_mipi.ko: /vendor/lib/modules/vin_io.ko
+/vendor/lib/modules/imx386_2lane_mipi.ko: /vendor/lib/modules/vin_io.ko
+/vendor/lib/modules/incrementalfs.ko:
+/vendor/lib/modules/dw9714_act.ko: /vendor/lib/modules/actuator.ko /vendor/lib/modules/vin_io.ko
+/vendor/lib/modules/mir3da.ko: /vendor/lib/modules/init-input.ko
+/vendor/lib/modules/ov8825_act.ko: /vendor/lib/modules/actuator.ko /vendor/lib/modules/vin_io.ko
+/vendor/lib/modules/sunxi_rfkill.ko:
+/vendor/lib/modules/bf2253L_mipi.ko: /vendor/lib/modules/vin_io.ko
+/vendor/lib/modules/init-input.ko:
+/vendor/lib/modules/cpufreq-dt-platdev.ko:
+/vendor/lib/modules/sprdwl_ng.ko: /vendor/lib/modules/uwe5622_bsp_sdio.ko /vendor/lib/modules/sunxi_rfkill.ko
+/vendor/lib/modules/vin_v4l2.ko: /vendor/lib/modules/vin_io.ko
+/vendor/lib/modules/gc5005_mipi.ko: /vendor/lib/modules/vin_io.ko
+/vendor/lib/modules/gc5035_mipi_f.ko: /vendor/lib/modules/vin_io.ko
+/vendor/lib/modules/sp5409_mipi.ko: /vendor/lib/modules/vin_io.ko
+/vendor/lib/modules/ov8865_mipi_2lane.ko: /vendor/lib/modules/vin_io.ko
+/vendor/lib/modules/sc7a20.ko: /vendor/lib/modules/init-input.ko
+/vendor/lib/modules/c2590_mipi.ko: /vendor/lib/modules/vin_io.ko
+/vendor/lib/modules/imx278_2lane_mipi.ko: /vendor/lib/modules/vin_io.ko
+/vendor/lib/modules/sunxi_drm_heap.ko:

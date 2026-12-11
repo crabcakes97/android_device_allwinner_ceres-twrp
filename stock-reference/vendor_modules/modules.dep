@@ -1,0 +1,81 @@
+/lib/modules/arc4.ko:
+/lib/modules/sunxi-keyboard.ko:
+/lib/modules/fb.ko:
+/lib/modules/cpufreq_userspace.ko:
+/lib/modules/sunxi_usbc.ko: /lib/modules/sunxi_usb_udc.ko /lib/modules/ohci-sunxi.ko /lib/modules/ohci-hcd.ko /lib/modules/ehci-sunxi.ko /lib/modules/sunxi-hci.ko
+/lib/modules/g2d_sunxi.ko:
+/lib/modules/gl620a.ko:
+/lib/modules/usb_wwan.ko: /lib/modules/usbserial.ko
+/lib/modules/usbserial.ko:
+/lib/modules/sun6i-dma.ko:
+/lib/modules/sunxi-sid.ko: /lib/modules/sunxi-smc.ko
+/lib/modules/i2c-sunxi.ko:
+/lib/modules/sunxi-uart.ko:
+/lib/modules/snd-soc-simple-card-utils.ko:
+/lib/modules/axp803_usb_power.ko:
+/lib/modules/snd-soc-sunxi-dmic.ko: /lib/modules/snd-soc-sunxi.ko
+/lib/modules/sunxi-smc.ko:
+/lib/modules/kaweth.ko:
+/lib/modules/snd-soc-sunxi-simple-card.ko: /lib/modules/snd-soc-simple-card-utils.ko
+/lib/modules/virtual.ko:
+/lib/modules/option.ko: /lib/modules/usb_wwan.ko /lib/modules/usbserial.ko
+/lib/modules/ppp_synctty.ko:
+/lib/modules/disp.ko: /lib/modules/sunxi-iommu.ko /lib/modules/sunxi-sid.ko /lib/modules/sunxi-smc.ko /lib/modules/fb.ko
+/lib/modules/sunxi-sysinfo.ko: /lib/modules/sunxi-sid.ko /lib/modules/sunxi-smc.ko
+/lib/modules/sunxi_usb_udc.ko:
+/lib/modules/ccu-sun50iw10-r.ko: /lib/modules/ccu-sunxi-ng.ko
+/lib/modules/pinctrl-sun50iw10p1-r.ko: /lib/modules/pinctrl-sunxi.ko
+/lib/modules/pwm-sunxi-g_dev.ko:
+/lib/modules/sr9800.ko:
+/lib/modules/sunxi-iommu.ko:
+/lib/modules/axp2202_usb_power.ko:
+/lib/modules/snd-soc-sunxi-daudio.ko: /lib/modules/snd-soc-sunxi.ko
+/lib/modules/sun50iw10-sndcodec.ko:
+/lib/modules/pwm-sunxi-group.ko:
+/lib/modules/sunxi_nsi.ko:
+/lib/modules/sunxi_thermal.ko:
+/lib/modules/rtc-sunxi.ko:
+/lib/modules/axp2202_gpio_power.ko:
+/lib/modules/sunxi_addr.ko: /lib/modules/sunxi-sid.ko /lib/modules/sunxi-smc.ko
+/lib/modules/ppp_async.ko:
+/lib/modules/axp2101.ko:
+/lib/modules/sunxi-hci.ko:
+/lib/modules/axp2202_battery.ko:
+/lib/modules/spi-sunxi.ko:
+/lib/modules/pinctrl-sun50iw10p1.ko: /lib/modules/pinctrl-sunxi.ko
+/lib/modules/smsc75xx.ko:
+/lib/modules/snd-soc-sunxi-spdif.ko: /lib/modules/snd-soc-sunxi.ko
+/lib/modules/cpufreq-dt.ko:
+/lib/modules/axp803_ac_power.ko:
+/lib/modules/ohci-hcd.ko:
+/lib/modules/axp803_battery.ko: /lib/modules/axp2101.ko
+/lib/modules/sr9700.ko:
+/lib/modules/axp2101-regulator.ko:
+/lib/modules/smsc95xx.ko:
+/lib/modules/irq-sun8i-nmi.ko:
+/lib/modules/dm9601.ko:
+/lib/modules/sunxi-ve.ko:
+/lib/modules/cpufreq_ondemand.ko:
+/lib/modules/snd-soc-dmic.ko:
+/lib/modules/irq-sunxi-wakeupgen.ko:
+/lib/modules/cdc-acm.ko:
+/lib/modules/ohci-sunxi.ko: /lib/modules/ohci-hcd.ko /lib/modules/sunxi-hci.ko
+/lib/modules/axp2101-pek.ko:
+/lib/modules/lan78xx.ko:
+/lib/modules/rtc-sunxi-ccu.ko:
+/lib/modules/sun50i-cpufreq-nvmem.ko: /lib/modules/sunxi-sid.ko /lib/modules/sunxi-smc.ko
+/lib/modules/nvmem_sunxi_sid.ko:
+/lib/modules/dump_reg_misc.ko: /lib/modules/dump_reg.ko
+/lib/modules/ccu-sun50iw10.ko: /lib/modules/ccu-sunxi-ng.ko
+/lib/modules/snd-soc-sunxi-dummy-cpudai.ko: /lib/modules/snd-soc-sunxi.ko
+/lib/modules/gpu_domain.ko:
+/lib/modules/dump_reg.ko:
+/lib/modules/ccu-sunxi-ng.ko:
+/lib/modules/sun50iw10-codec.ko:
+/lib/modules/snd-soc-sunxi.ko:
+/lib/modules/axp2101-i2c.ko: /lib/modules/axp2101.ko
+/lib/modules/sunxi_mmc_host.ko:
+/lib/modules/i2c-dev.ko:
+/lib/modules/ehci-sunxi.ko: /lib/modules/sunxi-hci.ko
+/lib/modules/nand.ko: /lib/modules/sunxi-sid.ko /lib/modules/sunxi-smc.ko
+/lib/modules/pinctrl-sunxi.ko:

@@ -1,0 +1,3 @@
+total 0
+lrwxrwxrwx 1 root root 0 2026-12-10 19:52 5100000.udc-controller -> ../../devices/platform/soc@2900000/5100000.udc-controller/udc/5100000.udc-controller
+lrwxrwxrwx 1 root root 0 2026-12-10 19:52 dummy_udc.0 -> ../../devices/platform/dummy_udc.0/udc/dummy_udc.0

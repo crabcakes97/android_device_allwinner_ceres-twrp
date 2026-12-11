@@ -1,0 +1,68 @@
+Slot 0:
+Metadata version: 10.2
+Metadata size: 848 bytes
+Metadata max size: 65536 bytes
+Metadata slot count: 3
+Header flags: virtual_ab_device
+Partition table:
+------------------------
+  Name: system_a
+  Group: sb_a
+  Attributes: readonly
+  Extents:
+    0 .. 1573559 linear super 2048
+------------------------
+  Name: system_b
+  Group: sb_b
+  Attributes: readonly
+  Extents:
+------------------------
+  Name: vendor_a
+  Group: sb_a
+  Attributes: readonly
+  Extents:
+    0 .. 250735 linear super 1576960
+------------------------
+  Name: vendor_b
+  Group: sb_b
+  Attributes: readonly
+  Extents:
+------------------------
+  Name: product_a
+  Group: sb_a
+  Attributes: readonly
+  Extents:
+    0 .. 2104335 linear super 1828864
+------------------------
+  Name: product_b
+  Group: sb_b
+  Attributes: readonly
+  Extents:
+------------------------
+Super partition layout:
+------------------------
+super: 2048 .. 1575608: system_a (1573560 sectors)
+super: 1576960 .. 1827696: vendor_a (250736 sectors)
+super: 1828864 .. 3933200: product_a (2104336 sectors)
+------------------------
+Block device table:
+------------------------
+  Partition name: super
+  First sector: 2048
+  Size: 3221225472 bytes
+  Flags: none
+------------------------
+Group table:
+------------------------
+  Name: default
+  Maximum size: 0 bytes
+  Flags: none
+------------------------
+  Name: sb_a
+  Maximum size: 3212836864 bytes
+  Flags: none
+------------------------
+  Name: sb_b
+  Maximum size: 3212836864 bytes
+  Flags: none
+------------------------

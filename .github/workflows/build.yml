@@ -1,0 +1,32 @@
+name: TWRP ceres
+on: [workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential ccache curl flex git git-lfs gperf libxml2-utils libssl-dev lz4 zip unzip rsync python3 openjdk-11-jdk repo
+      - name: Sync
+        run: |
+          mkdir -p "$HOME/twrp"
+          cd "$HOME/twrp"
+          git config --global user.name CI
+          git config --global user.email ci@example.invalid
+          repo init --depth=1 -u https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aosp.git -b twrp-11
+          repo sync -c --no-tags --no-clone-bundle -j4
+          mkdir -p device/tibuta/ceres
+          rsync -a --exclude=.git --exclude=.github "$GITHUB_WORKSPACE/" device/tibuta/ceres/
+      - name: Build
+        run: |
+          cd "$HOME/twrp"
+          source build/envsetup.sh
+          lunch twrp_ceres-eng
+          mka bootimage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ceres-boot
+          path: ~/twrp/out/target/product/ceres/boot.img
+          if-no-files-found: error

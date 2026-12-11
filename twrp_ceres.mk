@@ -1,0 +1,9 @@
+$(call inherit-product, $(SRC_TARGET_DIR)/product/aosp_base.mk)
+$(call inherit-product, vendor/twrp/config/common.mk)
+$(call inherit-product, device/tibuta/ceres/device.mk)
+PRODUCT_DEVICE := ceres
+PRODUCT_NAME := twrp_ceres
+PRODUCT_BRAND := Tibuta
+PRODUCT_MODEL := Tibuta_MasterPad-E100
+PRODUCT_MANUFACTURER := skythtek
+PRODUCT_RELEASE_NAME := ceres

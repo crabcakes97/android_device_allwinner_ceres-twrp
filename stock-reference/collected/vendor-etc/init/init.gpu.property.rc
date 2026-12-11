@@ -1,0 +1,4 @@
+# Auto-generated
+# date: Wed Dec 14 20:21:32 CST 2022
+on init
+    setprop ro.opengles.version 196610

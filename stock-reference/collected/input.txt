@@ -1,0 +1,38 @@
+add device 1: /dev/input/event4
+  name:     "gslX680"
+  events:
+    KEY (0001): KEY_HOMEPAGE          BTN_TOUCH            
+    ABS (0003): ABS_MT_TOUCH_MAJOR    : value 0, min 0, max 255, fuzz 0, flat 0, resolution 0
+                ABS_MT_WIDTH_MAJOR    : value 0, min 0, max 200, fuzz 0, flat 0, resolution 0
+                ABS_MT_POSITION_X     : value 0, min 0, max 800, fuzz 0, flat 0, resolution 0
+                ABS_MT_POSITION_Y     : value 0, min 0, max 1280, fuzz 0, flat 0, resolution 0
+                ABS_MT_TRACKING_ID    : value 0, min 0, max 11, fuzz 0, flat 0, resolution 0
+  input props:
+    INPUT_PROP_DIRECT
+add device 2: /dev/input/event3
+  name:     "msa"
+  events:
+    ABS (0003): ABS_X                 : value 28, min -16384, max 16383, fuzz 0, flat 0, resolution 0
+                ABS_Y                 : value 70, min -16384, max 16383, fuzz 0, flat 0, resolution 0
+                ABS_Z                 : value -1056, min -16384, max 16383, fuzz 0, flat 0, resolution 0
+  input props:
+    <none>
+add device 3: /dev/input/event2
+  name:     "sunxi-keyboard"
+  events:
+    KEY (0001): KEY_VOLUMEDOWN        KEY_VOLUMEUP         
+  input props:
+    <none>
+add device 4: /dev/input/event0
+  name:     "axp2202-pek"
+  events:
+    KEY (0001): KEY_POWER            
+  input props:
+    <none>
+add device 5: /dev/input/event1
+  name:     "audiocodec sunxi Audio Jack"
+  events:
+    KEY (0001): KEY_VOLUMEDOWN        KEY_VOLUMEUP          KEY_MEDIA             KEY_VOICECOMMAND     
+    SW  (0005): SW_HEADPHONE_INSERT   SW_MICROPHONE_INSERT 
+  input props:
+    <none>

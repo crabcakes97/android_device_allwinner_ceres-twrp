@@ -91,15 +91,14 @@ TW_EXCLUDE_TWRPAPP := false
 TW_EXCLUDE_SUPERSU := 
 TW_USE_TOOLBOX := true
 TW_EXCLUDE_DEFAULT_USB_INIT := false
-TW_EXCLUDE_MTP := true
+TW_EXCLUDE_MTP := false
 
 # Internal data-media support is temporarily omitted.
 # Encrypted /data cannot be used as storage in this test.
 
-# Brightness needs live tablet-specific sysfs values.
-# TW_BRIGHTNESS_PATH := "/sys/class/backlight/ACTUAL_DEVICE/brightness"
-# TW_MAX_BRIGHTNESS := ACTUAL_MAX
-# TW_DEFAULT_BRIGHTNESS := SAFE_DEFAULT
-# OrangeFox brightness configuration
+# Allwinner native display brightness
+TW_BRIGHTNESS_PATH := /dev/disp
+TW_MAX_BRIGHTNESS := 255
+TW_DEFAULT_BRIGHTNESS := 128
 TW_MAX_BRIGHTNESS := 255
 TW_DEFAULT_BRIGHTNESS := 50

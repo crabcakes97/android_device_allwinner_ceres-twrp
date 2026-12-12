@@ -23,7 +23,12 @@ on:
           - user
 
       alpha_fix:
-        description: Apply Ceres framebuffer alpha fix
+        description: Apply framebuffer alpha fix
+        type: boolean
+        default: true
+
+      brightness_fix:
+        description: Apply native Allwinner brightness support
         type: boolean
         default: true
 
@@ -117,7 +122,7 @@ jobs:
           path = Path("bootable/recovery/minuitwrp/graphics_fbdev.cpp")
 
           if not path.exists():
-              print("Framebuffer backend not found; skipping patch")
+              print("Framebuffer backend not found; skipping")
               raise SystemExit(0)
 
           source = path.read_text()
@@ -125,7 +130,7 @@ jobs:
           marker = "static GRSurface* fbdev_flip(minui_backend* backend __unused) {"
 
           if source.count(marker) != 1:
-              print("Different framebuffer implementation; skipping patch")
+              print("Different framebuffer implementation; skipping")
               raise SystemExit(0)
 
           patch = """static GRSurface* fbdev_flip(minui_backend* backend __unused) {
@@ -142,6 +147,122 @@ jobs:
           path.write_text(source.replace(marker, patch, 1))
           print("Ceres framebuffer alpha patch applied")
           PY
+
+      - name: Patch Allwinner native brightness control
+        if: inputs.brightness_fix
+        run: |
+          cd "$SOURCE"
+
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          path = Path("bootable/recovery/twrp-functions.cpp")
+          source = path.read_text()
+
+          pattern = r"int\s+TWFunc::Set_Brightness\s*\(\s*std::string\s+brightness_value\s*\)\s*\{"
+
+          matches = list(re.finditer(pattern, source))
+
+          assert len(matches) == 1, \
+              "Unsupported recovery brightness implementation"
+
+          headers = """#include <sys/ioctl.h>
+          #include <fcntl.h>
+          #include <unistd.h>
+          #include <stdlib.h>
+
+          """
+
+          patch = r"""
+              if (DataManager::GetStrValue("tw_brightness_file") == "/dev/disp") {
+                  int level = atoi(brightness_value.c_str());
+
+                  if (level < 0) level = 0;
+                  if (level > 255) level = 255;
+
+                  int fd = open("/dev/disp", O_RDWR | O_CLOEXEC);
+
+                  if (fd < 0) {
+                      LOGINFO("Ceres: Cannot open /dev/disp\n");
+                      return -1;
+                  }
+
+                  unsigned long args[4] = {0, 0, 0, 0};
+
+                  // Detect LCD output.
+                  int output = ioctl(fd, 0x09, args);
+
+                  if (output != 1) {
+                      args[0] = 1;
+                      output = ioctl(fd, 0x09, args);
+                  }
+
+                  if (output != 1) {
+                      LOGINFO("Ceres: LCD output not found\n");
+                      close(fd);
+                      return -1;
+                  }
+
+                  args[1] = static_cast<unsigned long>(level);
+                  args[2] = 0;
+                  args[3] = 0;
+
+                  int ret = ioctl(fd, 0x102, args);
+                  close(fd);
+
+                  LOGINFO("Ceres: Brightness %d, result %d\n", level, ret);
+
+                  return ret < 0 ? -1 : 0;
+              }
+
+          """
+
+          pos = matches[0].end()
+          source = headers + source[:pos] + patch + source[pos:]
+          path.write_text(source)
+
+          board = Path("device/tibuta/ceres/BoardConfig.mk")
+          config = board.read_text()
+
+          config = re.sub(
+              r"(?m)^\s*TW_BRIGHTNESS_PATH\s*:?=.*$",
+              "",
+              config
+          )
+
+          config = re.sub(
+              r"(?m)^\s*TW_MAX_BRIGHTNESS\s*:?=.*$",
+              "",
+              config
+          )
+
+          config = re.sub(
+              r"(?m)^\s*TW_DEFAULT_BRIGHTNESS\s*:?=.*$",
+              "",
+              config
+          )
+
+          config += """
+          # Allwinner native brightness
+          TW_BRIGHTNESS_PATH := /dev/disp
+          TW_MAX_BRIGHTNESS := 255
+          TW_DEFAULT_BRIGHTNESS := 128
+          """
+
+          board.write_text(config)
+
+          print("Allwinner native brightness patch applied")
+          PY
+
+      - name: Disable native brightness path when patch is off
+        if: ${{ !inputs.brightness_fix }}
+        run: |
+          cd "$SOURCE"
+
+          sed -i \
+            '/^[[:space:]]*TW_BRIGHTNESS_PATH[[:space:]]*:=.*\/dev\/disp/d' \
+            device/tibuta/ceres/BoardConfig.mk
 
       - name: Correct recovery runtime library paths
         run: |
@@ -183,8 +304,6 @@ jobs:
           set -e
           set -o pipefail
 
-          echo "=== Verifying build environment ==="
-
           if ! declare -F lunch >/dev/null; then
             echo "::error::Lunch function unavailable"
             exit 1
@@ -200,6 +319,7 @@ jobs:
           lunch "twrp_ceres-$VARIANT"
 
           echo "=== Build configuration ==="
+
           echo "Recovery: $RECOVERY"
           echo "Variant: $VARIANT"
 

@@ -1,0 +1,166 @@
+name: Build Recovery - Ceres
+
+on:
+  workflow_dispatch:
+    inputs:
+      recovery:
+        description: Choose recovery
+        type: choice
+        required: true
+        default: TWRP
+        options:
+          - TWRP
+          - OrangeFox
+
+      variant:
+        description: Build variant
+        type: choice
+        required: true
+        default: eng
+        options:
+          - eng
+          - userdebug
+          - user
+
+      alpha_fix:
+        description: Experimental framebuffer alpha fix (TWRP only)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+
+    env:
+      RECOVERY: ${{ inputs.recovery }}
+      VARIANT: ${{ inputs.variant }}
+      SOURCE: ${{ github.workspace }}/../recovery-source
+
+    steps:
+      - name: Checkout Ceres device tree
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            bc bison build-essential ccache curl flex \
+            git git-lfs gperf libxml2-utils libssl-dev \
+            lz4 zip unzip rsync python3 openjdk-11-jdk \
+            repo wget cpio libncurses5-dev
+
+          git config --global user.name CI
+          git config --global user.email ci@example.invalid
+
+      - name: Sync TWRP 12.1
+        if: inputs.recovery == 'TWRP'
+        run: |
+          mkdir -p "$SOURCE"
+          cd "$SOURCE"
+
+          repo init --depth=1 \
+            -u https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aosp.git \
+            -b twrp-12.1
+
+          repo sync -c --no-tags --no-clone-bundle -j4
+
+      - name: Sync OrangeFox 12.1
+        if: inputs.recovery == 'OrangeFox'
+        run: |
+          mkdir -p "$SOURCE"
+
+          git clone --depth=1 -b master \
+            https://gitlab.com/OrangeFox/sync.git \
+            "$RUNNER_TEMP/fox-sync"
+
+          cd "$RUNNER_TEMP/fox-sync"
+
+          bash orangefox_sync.sh \
+            --branch 12.1 \
+            --path "$(realpath "$SOURCE")"
+
+      - name: Copy Ceres device tree
+        run: |
+          mkdir -p "$SOURCE/device/tibuta/ceres"
+
+          rsync -a \
+            --exclude=.git \
+            --exclude=.github \
+            "$GITHUB_WORKSPACE/" \
+            "$SOURCE/device/tibuta/ceres/"
+
+      - name: Apply experimental Ceres alpha fix
+        if: inputs.recovery == 'TWRP' && inputs.alpha_fix
+        run: |
+          cd "$SOURCE"
+
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("bootable/recovery/minuitwrp/graphics_fbdev.cpp")
+          source = path.read_text()
+
+          marker = "static GRSurface* fbdev_flip(minui_backend* backend __unused) {"
+
+          assert source.count(marker) == 1, "Unexpected minuitwrp source"
+
+          patch = """static GRSurface* fbdev_flip(minui_backend* backend __unused) {
+              if (gr_draw && gr_draw->pixel_bytes == 4) {
+                  for (int y = 0; y < gr_draw->height; ++y) {
+                      unsigned char* row = gr_draw->data + y * gr_draw->row_bytes;
+                      for (int x = 0; x < gr_draw->width; ++x) {
+                          row[x * 4 + 3] = 0xFF;
+                      }
+                  }
+              }
+          """
+
+          path.write_text(source.replace(marker, patch, 1))
+          print("Ceres alpha patch applied")
+          PY
+
+      - name: Build recovery boot image
+        shell: bash
+        run: |
+          set -e
+          cd "$SOURCE"
+
+          export ALLOW_MISSING_DEPENDENCIES=true
+          export LC_ALL=C
+
+          if [ "$RECOVERY" = OrangeFox ]; then
+            export FOX_BUILD_DEVICE=ceres
+          fi
+
+          source build/envsetup.sh
+
+          lunch "twrp_ceres-$VARIANT"
+
+          if [ "$RECOVERY" = OrangeFox ]; then
+            mka adbd bootimage
+          else
+            mka bootimage
+          fi
+
+          mkdir -p "$GITHUB_WORKSPACE/artifacts"
+
+          cp -v out/target/product/ceres/boot.img \
+            "$GITHUB_WORKSPACE/artifacts/boot.img"
+
+          if [ "$RECOVERY" = OrangeFox ]; then
+            find out/target/product/ceres -maxdepth 1 -type f \
+              \( -name 'OrangeFox*.zip' -o -name 'OrangeFox*.img' \) \
+              -exec cp -v {} "$GITHUB_WORKSPACE/artifacts/" \;
+          fi
+
+      - name: Upload recovery artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ceres-${{ inputs.recovery }}-${{ inputs.variant }}-${{ github.run_number }}
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 14

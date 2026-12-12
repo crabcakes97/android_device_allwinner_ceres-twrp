@@ -4,6 +4,9 @@ on early-init
     insmod /init-input.ko
     insmod /gslX680new.ko
 
+on init
+    export LD_LIBRARY_PATH /system/lib:/vendor/lib:/vendor/lib/hw
+
 on property:ro.debuggable=1
     start console
 

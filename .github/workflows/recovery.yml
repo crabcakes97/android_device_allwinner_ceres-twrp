@@ -23,7 +23,7 @@ on:
           - user
 
       alpha_fix:
-        description: Experimental framebuffer alpha fix (TWRP only)
+        description: Apply Ceres framebuffer alpha fix
         type: boolean
         default: true
 
@@ -93,8 +93,21 @@ jobs:
             "$GITHUB_WORKSPACE/" \
             "$SOURCE/device/tibuta/ceres/"
 
+      - name: Fix OrangeFox missing AID declaration
+        if: inputs.recovery == 'OrangeFox'
+        run: |
+          cd "$SOURCE"
+
+          FILE="bootable/recovery/partitionmanager.cpp"
+
+          if ! grep -q '#include <private/android_filesystem_config.h>' "$FILE"; then
+            sed -i '1i#include <private/android_filesystem_config.h>' "$FILE"
+          fi
+
+          echo "OrangeFox AID_MEDIA_RW header added"
+
       - name: Apply Ceres framebuffer alpha fix
-        if: inputs.recovery == 'TWRP' && inputs.alpha_fix
+        if: inputs.alpha_fix
         run: |
           cd "$SOURCE"
 
@@ -102,11 +115,18 @@ jobs:
           from pathlib import Path
 
           path = Path("bootable/recovery/minuitwrp/graphics_fbdev.cpp")
+
+          if not path.exists():
+              print("Framebuffer backend not found; skipping patch")
+              raise SystemExit(0)
+
           source = path.read_text()
 
           marker = "static GRSurface* fbdev_flip(minui_backend* backend __unused) {"
 
-          assert source.count(marker) == 1, "Unexpected minuitwrp source"
+          if source.count(marker) != 1:
+              print("Different framebuffer implementation; skipping patch")
+              raise SystemExit(0)
 
           patch = """static GRSurface* fbdev_flip(minui_backend* backend __unused) {
               if (gr_draw && gr_draw->pixel_bytes == 4) {
@@ -122,6 +142,20 @@ jobs:
           path.write_text(source.replace(marker, patch, 1))
           print("Ceres framebuffer alpha patch applied")
           PY
+
+      - name: Correct recovery runtime library paths
+        run: |
+          cd "$SOURCE"
+
+          FILE="bootable/recovery/etc/init.rc"
+
+          if [ -f "$FILE" ]; then
+            sed -i \
+              's|export LD_LIBRARY_PATH /system/lib64:/vendor/lib64/hw|export LD_LIBRARY_PATH /system/lib:/vendor/lib:/vendor/lib/hw|' \
+              "$FILE"
+
+            grep LD_LIBRARY_PATH "$FILE" || true
+          fi
 
       - name: Build recovery boot image
         shell: bash

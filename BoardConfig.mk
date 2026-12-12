@@ -102,3 +102,6 @@ TW_MAX_BRIGHTNESS := 255
 TW_DEFAULT_BRIGHTNESS := 128
 TW_MAX_BRIGHTNESS := 255
 TW_DEFAULT_BRIGHTNESS := 50
+# Prevent stock APEX runtime and mounting conflicts
+TW_EXCLUDE_APEX := true
+

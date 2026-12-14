@@ -28,9 +28,9 @@ on:
         default: true
 
       brightness_fix:
-        description: Apply native Allwinner brightness support
+        description: Apply experimental native Allwinner brightness support
         type: boolean
-        default: true
+        default: false
 
 permissions:
   contents: read
@@ -347,6 +347,14 @@ jobs:
               \( -name 'OrangeFox*.zip' -o -name 'OrangeFox*.img' \) \
               -exec cp -v {} "$GITHUB_WORKSPACE/artifacts/" \;
           fi
+
+      - name: Check Ceres boot image before upload
+        run: |
+          python3 tools/test_inspect_boot.py
+          python3 tools/inspect_boot.py artifacts/boot.img --verify-ceres \
+            --kernel prebuilt/kernel \
+            --fstab recovery/root/system/etc/recovery.fstab \
+            --twrp-fstab recovery/root/system/etc/twrp.fstab
 
       - name: Upload recovery artifacts
         uses: actions/upload-artifact@v4

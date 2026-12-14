@@ -101,7 +101,7 @@ TARGET_USES_MKE2FS := true
 
 # USB and MTP
 TW_EXCLUDE_DEFAULT_USB_INIT := false
-TW_EXCLUDE_MTP := false
+# Leave TW_EXCLUDE_MTP unset: upstream disables MTP for any nonempty value.
 
 # Preferences
 TW_EXCLUDE_TWRPAPP := false

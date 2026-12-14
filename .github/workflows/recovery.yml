@@ -1,6 +1,8 @@
 name: Build Recovery - Ceres
 
 on:
+  push:
+    branches: [ceres-recovery-qa]
   workflow_dispatch:
     inputs:
       recovery:
@@ -39,10 +41,14 @@ jobs:
   build:
     runs-on: ubuntu-22.04
     timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        recovery: ${{ github.event_name == 'push' && fromJSON('["TWRP","OrangeFox"]') || fromJSON(format('["{0}"]', inputs.recovery)) }}
 
     env:
-      RECOVERY: ${{ inputs.recovery }}
-      VARIANT: ${{ inputs.variant }}
+      RECOVERY: ${{ matrix.recovery }}
+      VARIANT: ${{ inputs.variant || 'eng' }}
       SOURCE: ${{ github.workspace }}/../recovery-source
 
     steps:
@@ -62,7 +68,7 @@ jobs:
           git config --global user.email ci@example.invalid
 
       - name: Sync TWRP 12.1
-        if: inputs.recovery == 'TWRP'
+        if: matrix.recovery == 'TWRP'
         run: |
           mkdir -p "$SOURCE"
           cd "$SOURCE"
@@ -74,7 +80,7 @@ jobs:
           repo sync -c --no-tags --no-clone-bundle -j4
 
       - name: Sync OrangeFox 12.1
-        if: inputs.recovery == 'OrangeFox'
+        if: matrix.recovery == 'OrangeFox'
         run: |
           mkdir -p "$SOURCE"
 
@@ -99,7 +105,7 @@ jobs:
             "$SOURCE/device/tibuta/ceres/"
 
       - name: Fix OrangeFox missing AID declaration
-        if: inputs.recovery == 'OrangeFox'
+        if: matrix.recovery == 'OrangeFox'
         run: |
           cd "$SOURCE"
 
@@ -112,7 +118,7 @@ jobs:
           echo "OrangeFox AID_MEDIA_RW header added"
 
       - name: Apply Ceres framebuffer alpha fix
-        if: inputs.alpha_fix
+        if: github.event_name == 'push' || inputs.alpha_fix
         run: |
           cd "$SOURCE"
 
@@ -359,7 +365,7 @@ jobs:
       - name: Upload recovery artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: ceres-${{ inputs.recovery }}-${{ inputs.variant }}-${{ github.run_number }}
+          name: ceres-${{ matrix.recovery }}-${{ env.VARIANT }}-${{ github.run_number }}
           path: artifacts/
           if-no-files-found: error
           retention-days: 14

@@ -201,4 +201,4 @@ The bootloader was the easy part.
 🐔
 
 🗿🗿🗿STOCK FIRMWARE DOWNLOAD🗿🗿🗿
-https://drive.google.com/file/d/1aTxOIkh8lKavvUIkO8TidfRcww5DnUxA/view?usp=drivesdk
+https://drive.google.com/drive/folders/1R1v1ZKbk8NcX4R9EMF_As1_ZzzdIw7VU

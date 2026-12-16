@@ -79,6 +79,12 @@ jobs:
 
           repo sync -c --no-tags --no-clone-bundle -j4
 
+      - name: Test and apply Ceres TWRP status readers
+        if: matrix.recovery == 'TWRP'
+        run: |
+          python3 tools/ceres_telemetry/test.py
+          python3 tools/ceres_telemetry/apply.py "$SOURCE/bootable/recovery"
+
       - name: Sync OrangeFox 12.1
         if: matrix.recovery == 'OrangeFox'
         run: |

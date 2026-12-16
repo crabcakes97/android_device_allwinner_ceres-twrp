@@ -1,8 +1,16 @@
 name: Build TWRP 11 - Ceres QA
 
 on:
+  push:
+    branches: [ceres-twrp11-qa]
+    paths: [.github/workflows/build.yml]
   workflow_dispatch:
     inputs:
+      recovery:
+        description: Recovery to build (Android 11 source)
+        type: choice
+        default: TWRP
+        options: [TWRP, OrangeFox-R11, PitchBlack]
       brightness_fix:
         description: Apply experimental native Allwinner brightness support
         type: boolean
@@ -13,31 +21,72 @@ permissions:
 
 jobs:
   build:
+    name: Ceres ${{ matrix.recovery }}
+    if: github.ref == 'refs/heads/ceres-twrp11-qa'
+    strategy:
+      fail-fast: false
+      matrix:
+        recovery: ${{ github.event_name == 'push' && fromJSON('["OrangeFox-R11","PitchBlack"]') || fromJSON(format('["{0}"]', inputs.recovery || 'TWRP')) }}
     runs-on: ubuntu-22.04
     timeout-minutes: 360
     env:
       ALLOW_MISSING_DEPENDENCIES: "true"
       USE_CCACHE: "1"
+      RECOVERY: ${{ matrix.recovery }}
       SOURCE: ${{ github.workspace }}/../twrp11-source
     steps:
       - uses: actions/checkout@v4
+      - name: Free build space
+        if: env.RECOVERY != 'TWRP'
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          df -h .
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential ccache curl flex git git-lfs gperf libxml2-utils libssl-dev lz4 zip unzip rsync python3 python3-yaml openjdk-11-jdk repo
-      - name: Sync TWRP 11
+          sudo apt-get install -y bc bison build-essential ccache curl flex git git-lfs gperf libxml2-utils libssl-dev lz4 zip unzip rsync python3 python3-yaml openjdk-11-jdk repo cpio patch wget libncurses5-dev
+      - name: Sync Android 11 recovery source
         run: |
           mkdir -p "$SOURCE"
           cd "$SOURCE"
           git config --global user.name CI
           git config --global user.email ci@example.invalid
-          repo init --depth=1 -u https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aosp.git -b twrp-11
-          repo sync -c --no-tags --no-clone-bundle -j4
+          case "$RECOVERY" in
+            TWRP)
+              repo init --depth=1 -u https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aosp.git -b twrp-11
+              repo sync -c --no-tags --no-clone-bundle -j4
+              ;;
+            OrangeFox-R11)
+              git init "$RUNNER_TEMP/fox-r11-sync"
+              cd "$RUNNER_TEMP/fox-r11-sync"
+              git fetch --depth=1 https://gitlab.com/OrangeFox/sync.git bda459e3226d79370a3d1b29cf7c063199c73779
+              git checkout --detach FETCH_HEAD
+              bash orangefox_sync.sh --branch 11.0 --path "$(realpath "$SOURCE")"
+              cd "$SOURCE"
+              test "$(git -C bootable/recovery branch --show-current)" = fox_11.0
+              test "$(git -C vendor/recovery branch --show-current)" = fox_11.0
+              test -s bootable/recovery/gui/theme/portrait_hdpi/ui.xml
+              ;;
+            PitchBlack)
+              repo init --depth=1 -u https://github.com/PitchBlackRecoveryProject/manifest_pb.git -b android-11.0 --groups=all,-notdefault,-device,-darwin,-x86,-mips
+              repo sync -c --no-tags --no-clone-bundle -j4
+              test -s vendor/pb/config/common.mk
+              ;;
+            *) exit 1 ;;
+          esac
+      - name: Stage Ceres device tree
+        run: |
+          cd "$SOURCE"
           mkdir -p device/tibuta/ceres
           rsync -a --exclude=.git --exclude=.github "$GITHUB_WORKSPACE/" device/tibuta/ceres/
+          if [ "$RECOVERY" = PitchBlack ]; then
+            tree=device/tibuta/ceres
+            sed -e 's|vendor/twrp/config/common.mk|vendor/pb/config/common.mk|' -e 's/twrp_ceres/omni_ceres/g' "$tree/twrp_ceres.mk" > "$tree/omni_ceres.mk"
+            sed -i 's/twrp_ceres/omni_ceres/g' "$tree/AndroidProducts.mk"
+          fi
       - name: Apply reviewed Ceres QA display fixes
         env:
-          BRIGHTNESS_FIX: ${{ inputs.brightness_fix }}
+          BRIGHTNESS_FIX: ${{ inputs.brightness_fix || 'false' }}
         run: |
           cd "$SOURCE"
           python3 - <<'PY'
@@ -63,10 +112,11 @@ jobs:
 
           rc = Path('bootable/recovery/etc/init.rc')
           source = rc.read_text()
-          old = 'export LD_LIBRARY_PATH /system/lib64:/vendor/lib64/hw'
-          new = 'export LD_LIBRARY_PATH /system/lib:/vendor/lib:/vendor/lib/hw'
-          assert source.count(old) == 1 or new in source, 'Unsupported library path'
-          rc.write_text(source.replace(old, new, 1))
+          old = '/system/lib64:/vendor/lib64/hw'
+          new = '/system/lib:/vendor/lib:/vendor/lib/hw'
+          assert old in source or new in source, 'Unsupported library path'
+          rc.write_text(''.join(line.replace(old, new) if line.strip().startswith('export LD_LIBRARY_PATH ') else line
+                                for line in source.splitlines(keepends=True)))
 
           if os.environ['BRIGHTNESS_FIX'] == 'true':
               functions = Path('bootable/recovery/twrp-functions.cpp')
@@ -100,15 +150,25 @@ jobs:
               config = re.sub(r'(?m)^[ \t]*TW_(?:BRIGHTNESS_PATH|MAX_BRIGHTNESS|DEFAULT_BRIGHTNESS)[ \t]*:?=.*$', '', board.read_text())
               board.write_text(config + '\nTW_BRIGHTNESS_PATH := /dev/disp\nTW_MAX_BRIGHTNESS := 255\nTW_DEFAULT_BRIGHTNESS := 128\n')
           PY
-      - name: Build TWRP 11 recovery boot image
+      - name: Build Ceres recovery-as-boot image
         run: |
           cd "$SOURCE"
-          source build/envsetup.sh
-          lunch twrp_ceres-eng
+          product=twrp_ceres-eng
+          case "$RECOVERY" in
+            OrangeFox-R11) export FOX_BUILD_DEVICE=ceres ;;
+            PitchBlack) product=omni_ceres-eng ;;
+          esac
+          if ! source build/envsetup.sh; then
+            echo "envsetup returned nonzero; checking build functions"
+          fi
+          declare -F lunch >/dev/null
+          declare -F mka >/dev/null
+          lunch "$product"
+          test "$(get_build_var TARGET_DEVICE)" = ceres
           mka bootimage -j4
           install -m 0644 out/target/product/ceres/boot.img "$GITHUB_WORKSPACE/boot.img"
       - uses: actions/upload-artifact@v4
         with:
-          name: ceres-twrp11-qa-${{ github.run_number }}
+          name: ceres-android11-${{ env.RECOVERY }}-qa-${{ github.run_number }}
           path: boot.img
           if-no-files-found: error

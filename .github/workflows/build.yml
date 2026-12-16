@@ -1,56 +1,113 @@
-
-name: TWRP ceres
+name: Build TWRP 11 - Ceres QA
 
 on:
   workflow_dispatch:
+    inputs:
+      brightness_fix:
+        description: Apply experimental native Allwinner brightness support
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-22.04
-
+    timeout-minutes: 360
     env:
       ALLOW_MISSING_DEPENDENCIES: "true"
       USE_CCACHE: "1"
-
+      SOURCE: ${{ github.workspace }}/../twrp11-source
     steps:
       - uses: actions/checkout@v4
-
-      - name: Dependencies
+      - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential ccache curl flex git git-lfs gperf libxml2-utils libssl-dev lz4 zip unzip rsync python3 openjdk-11-jdk repo
-
-      - name: Sync
+          sudo apt-get install -y bc bison build-essential ccache curl flex git git-lfs gperf libxml2-utils libssl-dev lz4 zip unzip rsync python3 python3-yaml openjdk-11-jdk repo
+      - name: Sync TWRP 11
         run: |
-          mkdir -p "$HOME/twrp"
-          cd "$HOME/twrp"
+          mkdir -p "$SOURCE"
+          cd "$SOURCE"
           git config --global user.name CI
           git config --global user.email ci@example.invalid
-
-          repo init --depth=1 \
-            -u https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aosp.git \
-            -b twrp-11
-
+          repo init --depth=1 -u https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aosp.git -b twrp-11
           repo sync -c --no-tags --no-clone-bundle -j4
-
           mkdir -p device/tibuta/ceres
-          rsync -a --exclude=.git --exclude=.github \
-            "$GITHUB_WORKSPACE/" device/tibuta/ceres/
-
-      - name: Build
+          rsync -a --exclude=.git --exclude=.github "$GITHUB_WORKSPACE/" device/tibuta/ceres/
+      - name: Apply reviewed Ceres QA display fixes
+        env:
+          BRIGHTNESS_FIX: ${{ inputs.brightness_fix }}
         run: |
-          cd "$HOME/twrp"
+          cd "$SOURCE"
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          import re
 
-          export ALLOW_MISSING_DEPENDENCIES=true
-          export USE_CCACHE=1
+          fb = Path('bootable/recovery/minuitwrp/graphics_fbdev.cpp')
+          source = fb.read_text()
+          marker = 'static GRSurface* fbdev_flip(minui_backend* backend __unused) {'
+          assert source.count(marker) == 1, 'Unsupported framebuffer implementation'
+          alpha = '''
+              if (gr_draw && gr_draw->pixel_bytes == 4) {
+                  for (int y = 0; y < gr_draw->height; ++y) {
+                      unsigned char* row = gr_draw->data + y * gr_draw->row_bytes;
+                      for (int x = 0; x < gr_draw->width; ++x) {
+                          row[x * 4 + 3] = 0xFF;
+                      }
+                  }
+              }
+          '''
+          fb.write_text(source.replace(marker, marker + alpha, 1))
 
+          rc = Path('bootable/recovery/etc/init.rc')
+          source = rc.read_text()
+          old = 'export LD_LIBRARY_PATH /system/lib64:/vendor/lib64/hw'
+          new = 'export LD_LIBRARY_PATH /system/lib:/vendor/lib:/vendor/lib/hw'
+          assert source.count(old) == 1 or new in source, 'Unsupported library path'
+          rc.write_text(source.replace(old, new, 1))
+
+          if os.environ['BRIGHTNESS_FIX'] == 'true':
+              functions = Path('bootable/recovery/twrp-functions.cpp')
+              source = functions.read_text()
+              matches = list(re.finditer(r'int\s+TWFunc::Set_Brightness\s*\(\s*std::string\s+brightness_value\s*\)\s*\{', source))
+              assert len(matches) == 1, 'Unsupported brightness implementation'
+              patch = '''
+              if (DataManager::GetStrValue("tw_brightness_file") == "/dev/disp") {
+                  int level = atoi(brightness_value.c_str());
+                  if (level < 0) level = 0;
+                  if (level > 255) level = 255;
+                  int fd = open("/dev/disp", O_RDWR | O_CLOEXEC);
+                  if (fd < 0) return -1;
+                  unsigned long args[4] = {0, 0, 0, 0};
+                  int output = ioctl(fd, 0x09, args);
+                  if (output != 1) {
+                      args[0] = 1;
+                      output = ioctl(fd, 0x09, args);
+                  }
+                  if (output != 1) { close(fd); return -1; }
+                  args[1] = static_cast<unsigned long>(level);
+                  int ret = ioctl(fd, 0x102, args);
+                  close(fd);
+                  return ret < 0 ? -1 : 0;
+              }
+          '''
+              headers = '#include <sys/ioctl.h>\n#include <fcntl.h>\n#include <unistd.h>\n#include <stdlib.h>\n'
+              pos = matches[0].end()
+              functions.write_text(headers + source[:pos] + patch + source[pos:])
+              board = Path('device/tibuta/ceres/BoardConfig.mk')
+              config = re.sub(r'(?m)^[ \t]*TW_(?:BRIGHTNESS_PATH|MAX_BRIGHTNESS|DEFAULT_BRIGHTNESS)[ \t]*:?=.*$', '', board.read_text())
+              board.write_text(config + '\nTW_BRIGHTNESS_PATH := /dev/disp\nTW_MAX_BRIGHTNESS := 255\nTW_DEFAULT_BRIGHTNESS := 128\n')
+          PY
+      - name: Build TWRP 11 recovery boot image
+        run: |
+          cd "$SOURCE"
           source build/envsetup.sh
           lunch twrp_ceres-eng
           mka bootimage -j4
-
-      - name: Upload recovery
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: TWRP-Allwinner-ceres
-          path: ~/twrp/out/target/product/ceres/boot.img
+          name: ceres-twrp11-qa-${{ github.run_number }}
+          path: ${{ env.SOURCE }}/out/target/product/ceres/boot.img
           if-no-files-found: error

@@ -26,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        recovery: ${{ github.event_name == 'push' && fromJSON('["OrangeFox-R11","PitchBlack"]') || fromJSON(format('["{0}"]', inputs.recovery || 'TWRP')) }}
+        recovery: ${{ github.event_name == 'push' && fromJSON('["TWRP"]') || fromJSON(format('["{0}"]', inputs.recovery || 'TWRP')) }}
     runs-on: ubuntu-22.04
     timeout-minutes: 360
     env:
@@ -84,6 +84,240 @@ jobs:
             sed -e 's|vendor/twrp/config/common.mk|vendor/pb/config/common.mk|' -e 's/twrp_ceres/omni_ceres/g' "$tree/twrp_ceres.mk" > "$tree/omni_ceres.mk"
             sed -i 's/twrp_ceres/omni_ceres/g' "$tree/AndroidProducts.mk"
           fi
+      - name: Port Ceres QA features onto Android 11
+        run: |
+          qa="$RUNNER_TEMP/ceres-reference-qa"
+          mkdir -p "$qa"
+          git fetch --depth=1 origin 663c9c41f0e0417c1e1d5eac4207560f48080e33
+          git archive 663c9c41f0e0417c1e1d5eac4207560f48080e33 recovery/root tools | tar -x -C "$qa"
+          python3 "$qa/tools/ceres_telemetry/test.py"
+          cd "$SOURCE"
+          python3 - "$qa" <<'PY'
+          from pathlib import Path
+          import re, shutil, sys
+
+          ref = Path(sys.argv[1]) / 'recovery/root'
+          device = Path('device/tibuta/ceres')
+          root = device / 'recovery/root'
+          upstream = Path('bootable/recovery')
+          for leaf in ('recovery.fstab', 'twrp.fstab'):
+              shutil.copyfile(ref / 'system/etc' / leaf, root / 'system/etc' / leaf)
+
+          rc = 'init.recovery.sun50iw10p1.rc'
+          marker = '# Core recovery init already sets up'
+          fragment = (ref / rc).read_text().split(marker, 1)[1]
+          core = (upstream / 'etc/init.rc').read_text()
+          if 'usb.config=mtp,adb' not in core:
+              with (root / rc).open('a') as f:
+                  f.write('\n' + marker + fragment)
+
+          cfg = device / 'BoardConfig.mk'
+          board = cfg.read_text()
+          assert re.search(r'(?m)^TW_EXCLUDE_MTP\s*:=\s*true\s*
+        env:
+          BRIGHTNESS_FIX: ${{ inputs.brightness_fix || 'false' }}
+        run: |
+          cd "$SOURCE"
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          import re
+
+          fb = Path('bootable/recovery/minuitwrp/graphics_fbdev.cpp')
+          source = fb.read_text()
+          marker = 'static GRSurface* fbdev_flip(minui_backend* backend __unused) {'
+          assert source.count(marker) == 1, 'Unsupported framebuffer implementation'
+          alpha = '''
+              if (gr_draw && gr_draw->pixel_bytes == 4) {
+                  for (int y = 0; y < gr_draw->height; ++y) {
+                      unsigned char* row = gr_draw->data + y * gr_draw->row_bytes;
+                      for (int x = 0; x < gr_draw->width; ++x) {
+                          row[x * 4 + 3] = 0xFF;
+                      }
+                  }
+              }
+          '''
+          fb.write_text(source.replace(marker, marker + alpha, 1))
+
+          rc = Path('bootable/recovery/etc/init.rc')
+          source = rc.read_text()
+          old = '/system/lib64:/vendor/lib64/hw'
+          new = '/system/lib:/vendor/lib:/vendor/lib/hw'
+          assert old in source or new in source, 'Unsupported library path'
+          rc.write_text(''.join(line.replace(old, new) if line.strip().startswith('export LD_LIBRARY_PATH ') else line
+                                for line in source.splitlines(keepends=True)))
+
+          if os.environ['BRIGHTNESS_FIX'] == 'true':
+              functions = Path('bootable/recovery/twrp-functions.cpp')
+              source = functions.read_text()
+              matches = list(re.finditer(r'int\s+TWFunc::Set_Brightness\s*\(\s*std::string\s+brightness_value\s*\)\s*\{', source))
+              assert len(matches) == 1, 'Unsupported brightness implementation'
+              patch = '''
+              if (DataManager::GetStrValue("tw_brightness_file") == "/dev/disp") {
+                  int level = atoi(brightness_value.c_str());
+                  if (level < 0) level = 0;
+                  if (level > 255) level = 255;
+                  int fd = open("/dev/disp", O_RDWR | O_CLOEXEC);
+                  if (fd < 0) return -1;
+                  unsigned long args[4] = {0, 0, 0, 0};
+                  int output = ioctl(fd, 0x09, args);
+                  if (output != 1) {
+                      args[0] = 1;
+                      output = ioctl(fd, 0x09, args);
+                  }
+                  if (output != 1) { close(fd); return -1; }
+                  args[1] = static_cast<unsigned long>(level);
+                  int ret = ioctl(fd, 0x102, args);
+                  close(fd);
+                  return ret < 0 ? -1 : 0;
+              }
+          '''
+              headers = '#include <sys/ioctl.h>\n#include <fcntl.h>\n#include <unistd.h>\n#include <stdlib.h>\n'
+              pos = matches[0].end()
+              functions.write_text(headers + source[:pos] + patch + source[pos:])
+              board = Path('device/tibuta/ceres/BoardConfig.mk')
+              config = re.sub(r'(?m)^[ \t]*TW_(?:BRIGHTNESS_PATH|MAX_BRIGHTNESS|DEFAULT_BRIGHTNESS)[ \t]*:?=.*$', '', board.read_text())
+              board.write_text(config + '\nTW_BRIGHTNESS_PATH := /dev/disp\nTW_MAX_BRIGHTNESS := 255\nTW_DEFAULT_BRIGHTNESS := 128\n')
+          PY
+      - name: Build Ceres recovery-as-boot image
+        run: |
+          cd "$SOURCE"
+          product=twrp_ceres-eng
+          case "$RECOVERY" in
+            OrangeFox-R11) export FOX_BUILD_DEVICE=ceres ;;
+            PitchBlack) product=omni_ceres-eng ;;
+          esac
+          if ! source build/envsetup.sh; then
+            echo "envsetup returned nonzero; checking build functions"
+          fi
+          declare -F lunch >/dev/null
+          declare -F mka >/dev/null
+          lunch "$product"
+          test "$(get_build_var TARGET_DEVICE)" = ceres
+          mka bootimage -j4
+          install -m 0644 out/target/product/ceres/boot.img "$GITHUB_WORKSPACE/boot.img"
+      - name: Verify the packaged Ceres recovery image
+        run: |
+          qa="$RUNNER_TEMP/ceres-reference-qa"
+          device="$SOURCE/device/tibuta/ceres"
+          python3 "$qa/tools/test_inspect_boot.py"
+          python3 "$qa/tools/inspect_boot.py" boot.img --verify-ceres \
+            --kernel "$device/prebuilt/kernel" \
+            --fstab "$device/recovery/root/system/etc/recovery.fstab" \
+            --twrp-fstab "$device/recovery/root/system/etc/twrp.fstab"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ceres-android11-${{ env.RECOVERY }}-qa-${{ github.run_number }}
+          path: boot.img
+          if-no-files-found: error
+, board)
+          board = re.sub(r'(?m)^TW_EXCLUDE_MTP[ \t]*:=.*\n', '', board)
+          board += '\n# Ceres QA recovery utilities; keep the Android 11 boot and crypto baseline.\n'
+          board += 'TW_INCLUDE_REPACKTOOLS := true\nTWRP_INCLUDE_LOGCAT := true\nTARGET_USES_LOGD := true\n'
+          board = re.sub(r'(?m)^TW_THEME[ \t]*:=.*
+        env:
+          BRIGHTNESS_FIX: ${{ inputs.brightness_fix || 'false' }}
+        run: |
+          cd "$SOURCE"
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          import re
+
+          fb = Path('bootable/recovery/minuitwrp/graphics_fbdev.cpp')
+          source = fb.read_text()
+          marker = 'static GRSurface* fbdev_flip(minui_backend* backend __unused) {'
+          assert source.count(marker) == 1, 'Unsupported framebuffer implementation'
+          alpha = '''
+              if (gr_draw && gr_draw->pixel_bytes == 4) {
+                  for (int y = 0; y < gr_draw->height; ++y) {
+                      unsigned char* row = gr_draw->data + y * gr_draw->row_bytes;
+                      for (int x = 0; x < gr_draw->width; ++x) {
+                          row[x * 4 + 3] = 0xFF;
+                      }
+                  }
+              }
+          '''
+          fb.write_text(source.replace(marker, marker + alpha, 1))
+
+          rc = Path('bootable/recovery/etc/init.rc')
+          source = rc.read_text()
+          old = '/system/lib64:/vendor/lib64/hw'
+          new = '/system/lib:/vendor/lib:/vendor/lib/hw'
+          assert old in source or new in source, 'Unsupported library path'
+          rc.write_text(''.join(line.replace(old, new) if line.strip().startswith('export LD_LIBRARY_PATH ') else line
+                                for line in source.splitlines(keepends=True)))
+
+          if os.environ['BRIGHTNESS_FIX'] == 'true':
+              functions = Path('bootable/recovery/twrp-functions.cpp')
+              source = functions.read_text()
+              matches = list(re.finditer(r'int\s+TWFunc::Set_Brightness\s*\(\s*std::string\s+brightness_value\s*\)\s*\{', source))
+              assert len(matches) == 1, 'Unsupported brightness implementation'
+              patch = '''
+              if (DataManager::GetStrValue("tw_brightness_file") == "/dev/disp") {
+                  int level = atoi(brightness_value.c_str());
+                  if (level < 0) level = 0;
+                  if (level > 255) level = 255;
+                  int fd = open("/dev/disp", O_RDWR | O_CLOEXEC);
+                  if (fd < 0) return -1;
+                  unsigned long args[4] = {0, 0, 0, 0};
+                  int output = ioctl(fd, 0x09, args);
+                  if (output != 1) {
+                      args[0] = 1;
+                      output = ioctl(fd, 0x09, args);
+                  }
+                  if (output != 1) { close(fd); return -1; }
+                  args[1] = static_cast<unsigned long>(level);
+                  int ret = ioctl(fd, 0x102, args);
+                  close(fd);
+                  return ret < 0 ? -1 : 0;
+              }
+          '''
+              headers = '#include <sys/ioctl.h>\n#include <fcntl.h>\n#include <unistd.h>\n#include <stdlib.h>\n'
+              pos = matches[0].end()
+              functions.write_text(headers + source[:pos] + patch + source[pos:])
+              board = Path('device/tibuta/ceres/BoardConfig.mk')
+              config = re.sub(r'(?m)^[ \t]*TW_(?:BRIGHTNESS_PATH|MAX_BRIGHTNESS|DEFAULT_BRIGHTNESS)[ \t]*:?=.*$', '', board.read_text())
+              board.write_text(config + '\nTW_BRIGHTNESS_PATH := /dev/disp\nTW_MAX_BRIGHTNESS := 255\nTW_DEFAULT_BRIGHTNESS := 128\n')
+          PY
+      - name: Build Ceres recovery-as-boot image
+        run: |
+          cd "$SOURCE"
+          product=twrp_ceres-eng
+          case "$RECOVERY" in
+            OrangeFox-R11) export FOX_BUILD_DEVICE=ceres ;;
+            PitchBlack) product=omni_ceres-eng ;;
+          esac
+          if ! source build/envsetup.sh; then
+            echo "envsetup returned nonzero; checking build functions"
+          fi
+          declare -F lunch >/dev/null
+          declare -F mka >/dev/null
+          lunch "$product"
+          test "$(get_build_var TARGET_DEVICE)" = ceres
+          mka bootimage -j4
+          install -m 0644 out/target/product/ceres/boot.img "$GITHUB_WORKSPACE/boot.img"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ceres-android11-${{ env.RECOVERY }}-qa-${{ github.run_number }}
+          path: boot.img
+          if-no-files-found: error
+, 'TW_THEME := portrait_hdpi', board)
+          board += 'TARGET_SCREEN_WIDTH := 800\nTARGET_SCREEN_HEIGHT := 1280\nTARGET_SCREEN_DENSITY := 160\nTARGET_RECOVERY_PIXEL_FORMAT := RGBX_8888\n'
+          cfg.write_text(board)
+
+          data = upstream / 'data.cpp'
+          src = data.read_text()
+          for key, name in (('tw_cpu_temp', 'cpu'), ('tw_battery', 'battery')):
+              pattern = r'(else if \(varName == "' + key + r'"\)\s*\{).*?\n\t\}'
+              replacement = r'\1' + '\n\t\tvalue = ceres_telemetry::' + name + '();\n\t\treturn 0;\n\t}'
+              src, matches = re.subn(pattern, replacement, src, count=1, flags=re.S)
+              assert matches == 1, 'Missing Android 11 telemetry anchor: ' + key
+          assert src.count('#include "data.hpp"') == 1
+          src = src.replace('#include "data.hpp"', '#include "data.hpp"\n#include "ceres_telemetry.hpp"', 1)
+          data.write_text(src)
+          shutil.copyfile(Path(sys.argv[1]) / 'tools/ceres_telemetry/ceres_telemetry.hpp', upstream / 'ceres_telemetry.hpp')
+          PY
       - name: Apply reviewed Ceres QA display fixes
         env:
           BRIGHTNESS_FIX: ${{ inputs.brightness_fix || 'false' }}

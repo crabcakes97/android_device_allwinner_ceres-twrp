@@ -4,7 +4,7 @@
 
 # A/B logical partitions
 /system ext4 /dev/block/mapper/system flags=logical;slotselect;backup=1;display="System"
-/vendor ext4 /dev/block/mapper/vendor flags=logical;slotselect;backup=1;display="Vendor"
+/vendor ext4 /dev/block/mapper/vendor flags=logical;slotselect;backup=1;display="Vendor";fsflags=ro
 /product ext4 /dev/block/mapper/product flags=logical;slotselect;backup=1;display="Product"
 
 # F2FS userdata / metadata encryption

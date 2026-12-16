@@ -106,8 +106,9 @@ jobs:
           source build/envsetup.sh
           lunch twrp_ceres-eng
           mka bootimage -j4
+          install -m 0644 out/target/product/ceres/boot.img "$GITHUB_WORKSPACE/boot.img"
       - uses: actions/upload-artifact@v4
         with:
           name: ceres-twrp11-qa-${{ github.run_number }}
-          path: ${{ env.SOURCE }}/out/target/product/ceres/boot.img
+          path: boot.img
           if-no-files-found: error

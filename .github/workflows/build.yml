@@ -11,6 +11,15 @@ on:
         type: choice
         default: TWRP
         options: [TWRP, OrangeFox-R11, PitchBlack]
+      variant:
+        description: Build variant
+        type: choice
+        default: eng
+        options: [eng, userdebug, user]
+      alpha_fix:
+        description: Apply framebuffer alpha fix
+        type: boolean
+        default: true
       brightness_fix:
         description: Apply experimental native Allwinner brightness support
         type: boolean
@@ -26,13 +35,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        recovery: ${{ github.event_name == 'push' && fromJSON('["TWRP"]') || fromJSON(format('["{0}"]', inputs.recovery || 'TWRP')) }}
+        recovery: ${{ github.event_name == 'push' && fromJSON('["TWRP","OrangeFox-R11","PitchBlack"]') || fromJSON(format('["{0}"]', inputs.recovery || 'TWRP')) }}
     runs-on: ubuntu-22.04
     timeout-minutes: 360
     env:
       ALLOW_MISSING_DEPENDENCIES: "true"
       USE_CCACHE: "1"
       RECOVERY: ${{ matrix.recovery }}
+      VARIANT: ${{ inputs.variant || 'eng' }}
       SOURCE: ${{ github.workspace }}/../twrp11-source
     steps:
       - uses: actions/checkout@v4
@@ -45,6 +55,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y bc bison build-essential ccache curl flex git git-lfs gperf libxml2-utils libssl-dev lz4 zip unzip rsync python3 python3-yaml openjdk-11-jdk repo cpio patch wget libncurses5-dev
+          if [ "$RECOVERY" = PitchBlack ]; then sudo apt-get install -y python2; fi
       - name: Sync Android 11 recovery source
         run: |
           mkdir -p "$SOURCE"
@@ -89,52 +100,56 @@ jobs:
           qa="$RUNNER_TEMP/ceres-reference-qa"
           mkdir -p "$qa"
           git fetch --depth=1 origin 663c9c41f0e0417c1e1d5eac4207560f48080e33
-          git archive 663c9c41f0e0417c1e1d5eac4207560f48080e33 recovery/root tools | tar -x -C "$qa"
+          git archive 663c9c41f0e0417c1e1d5eac4207560f48080e33 AndroidProducts.mk BoardConfig.mk omni_ceres.mk recovery/root tools | tar -x -C "$qa"
           python3 "$qa/tools/ceres_telemetry/test.py"
           cd "$SOURCE"
           python3 - "$qa" <<'PY'
           from pathlib import Path
-          import re, shutil, sys
+          import os, re, shutil, sys
 
-          ref = Path(sys.argv[1]) / 'recovery/root'
+          qa = Path(sys.argv[1])
+          ref = qa / 'recovery/root'
           device = Path('device/tibuta/ceres')
           root = device / 'recovery/root'
           upstream = Path('bootable/recovery')
+          shutil.copyfile(qa / 'BoardConfig.mk', device / 'BoardConfig.mk')
+          if os.environ['RECOVERY'] != 'PitchBlack':
+              for name in ('AndroidProducts.mk', 'omni_ceres.mk'):
+                  shutil.copyfile(qa / name, device / name)
+          (device / 'recovery.fstab').unlink(missing_ok=True)
           for leaf in ('recovery.fstab', 'twrp.fstab'):
               shutil.copyfile(ref / 'system/etc' / leaf, root / 'system/etc' / leaf)
 
           rc = 'init.recovery.sun50iw10p1.rc'
           marker = '# Core recovery init already sets up'
-          fragment = (ref / rc).read_text().split(marker, 1)[1]
+          init = (ref / rc).read_text()
           core = (upstream / 'etc/init.rc').read_text()
-          if 'usb.config=mtp,adb' not in core:
-              with (root / rc).open('a') as f:
-                  f.write('\n' + marker + fragment)
-
-          cfg = device / 'BoardConfig.mk'
-          board = cfg.read_text()
-          assert re.search(r'(?m)^TW_EXCLUDE_MTP\s*:=\s*true\s*$', board)
-          board = re.sub(r'(?m)^TW_EXCLUDE_MTP[ \t]*:=.*\n', '', board)
-          board += '\n# Ceres QA recovery utilities; keep the Android 11 boot and crypto baseline.\n'
-          board += 'TW_INCLUDE_REPACKTOOLS := true\nTWRP_INCLUDE_LOGCAT := true\nTARGET_USES_LOGD := true\n'
-          board = re.sub(r'(?m)^TW_THEME[ \t]*:=.*$', 'TW_THEME := portrait_hdpi', board)
-          board += 'TARGET_SCREEN_WIDTH := 800\nTARGET_SCREEN_HEIGHT := 1280\nTARGET_SCREEN_DENSITY := 160\nTARGET_RECOVERY_PIXEL_FORMAT := RGBX_8888\n'
-          cfg.write_text(board)
+          if 'usb.config=mtp,adb' in core:
+              init = init.split(marker, 1)[0]
+          (root / rc).write_text(init)
 
           data = upstream / 'data.cpp'
           src = data.read_text()
-          for key, name in (('tw_cpu_temp', 'cpu'), ('tw_battery', 'battery')):
-              pattern = r'(else if \(varName == "' + key + r'"\)\s*\{).*?\n\t\}'
-              replacement = r'\1' + '\n\t\tvalue = ceres_telemetry::' + name + '();\n\t\treturn 0;\n\t}'
-              src, matches = re.subn(pattern, replacement, src, count=1, flags=re.S)
-              assert matches == 1, 'Missing Android 11 telemetry anchor: ' + key
+          magic = r'(int\s+DataManager::GetMagicValue\s*\([^)]*\)\s*\{)'
+          getter = '''
+              if (varName == "tw_cpu_temp") { value = ceres_telemetry::cpu(); return 0; }
+              if (varName == "tw_battery") { value = ceres_telemetry::battery(); return 0; }
+          '''
+          src, matches = re.subn(magic, lambda m: m[0] + getter, src)
+          assert matches == 1, 'Missing Android 11 dynamic status getter'
           assert src.count('#include "data.hpp"') == 1
-          src = src.replace('#include "data.hpp"', '#include "data.hpp"\n#include "ceres_telemetry.hpp"', 1)
-          data.write_text(src)
-          shutil.copyfile(Path(sys.argv[1]) / 'tools/ceres_telemetry/ceres_telemetry.hpp', upstream / 'ceres_telemetry.hpp')
+          data.write_text(src.replace('#include "data.hpp"', '#include "data.hpp"\n#include "ceres_telemetry.hpp"', 1))
+          shutil.copyfile(qa / 'tools/ceres_telemetry/ceres_telemetry.hpp', upstream / 'ceres_telemetry.hpp')
+          if os.environ['RECOVERY'] == 'OrangeFox-R11':
+              pm = upstream / 'partitionmanager.cpp'
+              text = pm.read_text()
+              header = '#include <private/android_filesystem_config.h>'
+              if header not in text:
+                  pm.write_text(header + '\n' + text)
           PY
       - name: Apply reviewed Ceres QA display fixes
         env:
+          ALPHA_FIX: ${{ github.event_name == 'push' || inputs.alpha_fix }}
           BRIGHTNESS_FIX: ${{ inputs.brightness_fix || 'false' }}
         run: |
           cd "$SOURCE"
@@ -146,7 +161,7 @@ jobs:
           fb = Path('bootable/recovery/minuitwrp/graphics_fbdev.cpp')
           source = fb.read_text()
           marker = 'static GRSurface* fbdev_flip(minui_backend* backend __unused) {'
-          assert source.count(marker) == 1, 'Unsupported framebuffer implementation'
+
           alpha = '''
               if (gr_draw && gr_draw->pixel_bytes == 4) {
                   for (int y = 0; y < gr_draw->height; ++y) {
@@ -157,7 +172,9 @@ jobs:
                   }
               }
           '''
-          fb.write_text(source.replace(marker, marker + alpha, 1))
+          if os.environ['ALPHA_FIX'] == 'true':
+              assert source.count(marker) == 1, 'Unsupported framebuffer implementation'
+              fb.write_text(source.replace(marker, marker + alpha, 1))
 
           rc = Path('bootable/recovery/etc/init.rc')
           source = rc.read_text()
@@ -202,10 +219,10 @@ jobs:
       - name: Build Ceres recovery-as-boot image
         run: |
           cd "$SOURCE"
-          product=twrp_ceres-eng
+          product="twrp_ceres-$VARIANT"
           case "$RECOVERY" in
             OrangeFox-R11) export FOX_BUILD_DEVICE=ceres ;;
-            PitchBlack) product=omni_ceres-eng ;;
+            PitchBlack) product="omni_ceres-$VARIANT" ;;
           esac
           if ! source build/envsetup.sh; then
             echo "envsetup returned nonzero; checking build functions"
@@ -214,7 +231,11 @@ jobs:
           declare -F mka >/dev/null
           lunch "$product"
           test "$(get_build_var TARGET_DEVICE)" = ceres
-          mka bootimage -j4
+          if [ "$RECOVERY" = OrangeFox-R11 ]; then
+            mka adbd bootimage -j4
+          else
+            mka bootimage -j4
+          fi
           install -m 0644 out/target/product/ceres/boot.img "$GITHUB_WORKSPACE/boot.img"
       - name: Verify the packaged Ceres recovery image
         run: |
@@ -227,6 +248,6 @@ jobs:
             --twrp-fstab "$device/recovery/root/system/etc/twrp.fstab"
       - uses: actions/upload-artifact@v4
         with:
-          name: ceres-android11-${{ env.RECOVERY }}-qa-${{ github.run_number }}
+          name: ceres-android11-${{ env.RECOVERY }}-${{ env.VARIANT }}-qa-${{ github.run_number }}
           path: boot.img
           if-no-files-found: error

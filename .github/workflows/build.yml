@@ -1,16 +1,11 @@
-name: Build TWRP 11 - Ceres QA
+name: Build PitchBlack 11 - Ceres QA
 
 on:
   push:
-    branches: [ceres-twrp11-qa]
+    branches: [ceres-pbrp-qa]
     paths: [.github/workflows/build.yml]
   workflow_dispatch:
     inputs:
-      recovery:
-        description: Recovery to build (Android 11 source)
-        type: choice
-        default: TWRP
-        options: [TWRP, OrangeFox-R11, PitchBlack]
       variant:
         description: Build variant
         type: choice
@@ -31,11 +26,11 @@ permissions:
 jobs:
   build:
     name: Ceres ${{ matrix.recovery }}
-    if: github.ref == 'refs/heads/ceres-twrp11-qa'
+    if: github.ref == 'refs/heads/ceres-pbrp-qa'
     strategy:
       fail-fast: false
       matrix:
-        recovery: ${{ github.event_name == 'push' && fromJSON('["TWRP","OrangeFox-R11","PitchBlack"]') || fromJSON(format('["{0}"]', inputs.recovery || 'TWRP')) }}
+        recovery: [PitchBlack]
     runs-on: ubuntu-22.04
     timeout-minutes: 360
     env:

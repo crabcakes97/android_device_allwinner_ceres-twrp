@@ -119,6 +119,11 @@ jobs:
           (device / 'recovery.fstab').unlink(missing_ok=True)
           for leaf in ('recovery.fstab', 'twrp.fstab'):
               shutil.copyfile(ref / 'system/etc' / leaf, root / 'system/etc' / leaf)
+          if os.environ['RECOVERY'] == 'PitchBlack':
+              # PBRP makes /etc a real directory and probes it for the recovery UI fstab.
+              # Keep /etc/recovery.fstab reserved for Android bootloader_message.
+              (root / 'etc').mkdir(parents=True, exist_ok=True)
+              shutil.copyfile(root / 'system/etc/twrp.fstab', root / 'etc/twrp.fstab')
 
           rc = 'init.recovery.sun50iw10p1.rc'
           marker = '# Core recovery init already sets up'

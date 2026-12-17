@@ -246,7 +246,33 @@ jobs:
             --kernel "$device/prebuilt/kernel" \
             --fstab "$device/recovery/root/system/etc/recovery.fstab" \
             --twrp-fstab "$device/recovery/root/system/etc/twrp.fstab"
+      - name: Stage complete OrangeFox installer package
+        if: env.RECOVERY == 'OrangeFox-R11'
+        shell: bash
+        run: |
+          shopt -s nullglob
+          images=("$SOURCE"/out/target/product/ceres/OrangeFox*.img)
+          installers=("$SOURCE"/out/target/product/ceres/OrangeFox*.zip)
+          if (( ${#images[@]} != 1 || ${#installers[@]} != 1 )); then
+            echo "::error::Expected one OrangeFox image and one native installer ZIP."
+            exit 1
+          fi
+          test -s "${images[0]}"
+          test -s "${installers[0]}"
+          cmp boot.img "${images[0]}"
+          unzip -tq "${installers[0]}"
+          unzip -p "${installers[0]}" recovery.img | cmp boot.img -
+          test "$(unzip -p "${installers[0]}" META-INF/com/google/android/update-binary | wc -c)" -gt 0
+          mkdir -p artifacts
+          cp -v boot.img "${images[0]}" "${installers[0]}" artifacts/
       - uses: actions/upload-artifact@v4
+        if: env.RECOVERY == 'OrangeFox-R11'
+        with:
+          name: ceres-android11-OrangeFox-R11-${{ env.VARIANT }}-qa-${{ github.run_number }}
+          path: artifacts/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: env.RECOVERY != 'OrangeFox-R11'
         with:
           name: ceres-android11-${{ env.RECOVERY }}-${{ env.VARIANT }}-qa-${{ github.run_number }}
           path: boot.img
